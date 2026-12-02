@@ -310,58 +310,60 @@ Item {
               return
             }
 
-            // Default: "frame" — 4 mitered edge trapezoids with identical
-            // linear-gradient stops so corners join seamlessly with zero
-            // overlap and a 100% clear center.
+            // Default: "frame" — 4 axis-aligned edge strips + 4 radial corner
+            // quadrants. Axis-aligned fillRects avoid diagonal anti-aliasing
+            // seams, and matching reversed radial stops create smooth rounded
+            // inner corners with a 100% clear center.
             var edge = Math.min(maxEdge, Math.round(root.thickness * 1.35))
+            var innerW = Math.max(0, w - 2 * edge)
+            var innerH = Math.max(0, h - 2 * edge)
 
-            // Top trapezoid
-            ctx.beginPath()
-            ctx.moveTo(0, 0)
-            ctx.lineTo(w, 0)
-            ctx.lineTo(w - edge, edge)
-            ctx.lineTo(edge, edge)
-            ctx.closePath()
-            var topGrad = ctx.createLinearGradient(0, 0, 0, edge)
-            addRobustStops(topGrad)
-            ctx.fillStyle = topGrad
-            ctx.fill()
+            var addRadialCornerStops = function(grad) {
+              grad.addColorStop(0.0, rgba(0.0))
+              grad.addColorStop(0.24, rgba(0.42))
+              grad.addColorStop(0.54, rgba(0.95))
+              grad.addColorStop(1.0, rgba(1.0))
+            }
 
-            // Bottom trapezoid
-            ctx.beginPath()
-            ctx.moveTo(0, h)
-            ctx.lineTo(w, h)
-            ctx.lineTo(w - edge, h - edge)
-            ctx.lineTo(edge, h - edge)
-            ctx.closePath()
-            var bottomGrad = ctx.createLinearGradient(0, h, 0, h - edge)
-            addRobustStops(bottomGrad)
-            ctx.fillStyle = bottomGrad
-            ctx.fill()
+            // Edge strips (between corners)
+            if (innerW > 0) {
+              var topGrad = ctx.createLinearGradient(0, 0, 0, edge)
+              addRobustStops(topGrad)
+              ctx.fillStyle = topGrad
+              ctx.fillRect(edge, 0, innerW, edge)
 
-            // Left trapezoid
-            ctx.beginPath()
-            ctx.moveTo(0, 0)
-            ctx.lineTo(edge, edge)
-            ctx.lineTo(edge, h - edge)
-            ctx.lineTo(0, h)
-            ctx.closePath()
-            var leftGrad = ctx.createLinearGradient(0, 0, edge, 0)
-            addRobustStops(leftGrad)
-            ctx.fillStyle = leftGrad
-            ctx.fill()
+              var bottomGrad = ctx.createLinearGradient(0, h, 0, h - edge)
+              addRobustStops(bottomGrad)
+              ctx.fillStyle = bottomGrad
+              ctx.fillRect(edge, h - edge, innerW, edge)
+            }
 
-            // Right trapezoid
-            ctx.beginPath()
-            ctx.moveTo(w, 0)
-            ctx.lineTo(w, h)
-            ctx.lineTo(w - edge, h - edge)
-            ctx.lineTo(w - edge, edge)
-            ctx.closePath()
-            var rightGrad = ctx.createLinearGradient(w, 0, w - edge, 0)
-            addRobustStops(rightGrad)
-            ctx.fillStyle = rightGrad
-            ctx.fill()
+            if (innerH > 0) {
+              var leftGrad = ctx.createLinearGradient(0, 0, edge, 0)
+              addRobustStops(leftGrad)
+              ctx.fillStyle = leftGrad
+              ctx.fillRect(0, edge, edge, innerH)
+
+              var rightGrad = ctx.createLinearGradient(w, 0, w - edge, 0)
+              addRobustStops(rightGrad)
+              ctx.fillStyle = rightGrad
+              ctx.fillRect(w - edge, edge, edge, innerH)
+            }
+
+            // 4 corner quadrants with radial gradients centered on inner corners
+            var corners = [
+              { x: 0,        y: 0,        cx: edge,     cy: edge },
+              { x: w - edge, y: 0,        cx: w - edge, cy: edge },
+              { x: 0,        y: h - edge, cx: edge,     cy: h - edge },
+              { x: w - edge, y: h - edge, cx: w - edge, cy: h - edge }
+            ]
+            for (var i = 0; i < corners.length; i++) {
+              var corner = corners[i]
+              var radGrad = ctx.createRadialGradient(corner.cx, corner.cy, 0, corner.cx, corner.cy, edge)
+              addRadialCornerStops(radGrad)
+              ctx.fillStyle = radGrad
+              ctx.fillRect(corner.x, corner.y, edge, edge)
+            }
           }
         }
       }
