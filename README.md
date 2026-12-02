@@ -2,6 +2,12 @@
 
 Click-through screen ring light overlay for video calls, built as an [Omarchy](https://omarchy.org/) shell plugin (`service` + `bar-widget`).
 
+![Omarchy Ring Light active in Frame mode](assets/preview-frame.jpg)
+
+<p align="center">
+  <img src="assets/preview-panel.png" alt="Ring Light bar widget control panel" width="380">
+</p>
+
 ## Features
 
 - **Lighting modes:**
