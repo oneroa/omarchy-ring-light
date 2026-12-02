@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "neroa.ringlight",
+  "name": "Ring Light",
+  "version": "1.0.0",
+  "author": "neroa",
+  "description": "Click-through screen ring light overlay for video calls",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Ring Light",
+    "description": "Click-through screen light overlay for video calls",
+    "category": "Utility",
+    "allowMultiple": false
+  }
+}
