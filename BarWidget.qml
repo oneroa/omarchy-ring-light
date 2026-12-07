@@ -11,6 +11,10 @@ Panel {
   moduleName: "neroa.ringlight"
   manageIpc: false
 
+  property string fixedEdge: "center"
+  readonly property bool vertical: bar ? bar.vertical : false
+  readonly property int barSize: bar ? bar.barSize : (vertical ? Style.bar.sizeVertical : Style.bar.sizeHorizontal)
+
   readonly property var service: bar && bar.shell ? bar.shell.serviceFor("neroa.ringlight") : null
   readonly property bool lightEnabled: !!service && !!service.enabled
   readonly property string currentMode: service ? service.mode : Model.DEFAULTS.mode
@@ -33,8 +37,8 @@ Panel {
     return Model.sanitizeText(strings.t("tooltip.on").arg(kText).arg(pctText), 120)
   }
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  implicitWidth: root.vertical ? root.barSize : button.implicitWidth
+  implicitHeight: root.vertical ? button.implicitHeight : root.barSize
 
   BarIconButton {
     id: button
