@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -15,15 +16,42 @@ Panel {
   readonly property bool vertical: bar ? bar.vertical : false
   readonly property int barSize: bar ? bar.barSize : (vertical ? Style.bar.sizeVertical : Style.bar.sizeHorizontal)
 
-  readonly property var service: bar && bar.shell ? bar.shell.serviceFor("neroa.ringlight") : null
-  readonly property bool lightEnabled: !!service && !!service.enabled
-  readonly property string currentMode: service ? service.mode : Model.DEFAULTS.mode
-  readonly property int currentKelvin: service ? service.kelvin : Model.DEFAULTS.kelvin
-  readonly property real currentIntensity: service ? service.intensity : Model.DEFAULTS.intensity
-  readonly property int currentThickness: service ? service.thickness : Model.DEFAULTS.thickness
-  readonly property string currentScreen: service ? service.targetScreen : Model.DEFAULTS.targetScreen
-  readonly property color currentColor: service ? service.lightColor : "#fff1e0"
-  readonly property int currentSpotCount: service ? service.spotCount : 2
+  property bool lightEnabled: false
+  property string currentMode: Model.DEFAULTS.mode
+  property int currentKelvin: Model.DEFAULTS.kelvin
+  property real currentIntensity: Model.DEFAULTS.intensity
+  property int currentThickness: Model.DEFAULTS.thickness
+  property string currentScreen: Model.DEFAULTS.targetScreen
+  property color currentColor: Model.kelvinToRgb(currentKelvin).hex
+  property int currentSpotCount: 2
+
+  function callIpc(method, arg) {
+    var cmd = ["omarchy-shell", "neroa.ringlight", method]
+    if (arg !== undefined && arg !== null && String(arg) !== "") cmd.push(String(arg))
+    ipcProc.exec({ command: cmd })
+  }
+  function syncState() { stateProc.exec({ command: ["omarchy-shell", "neroa.ringlight", "state"] }) }
+  Process { id: ipcProc; onExited: root.syncState() }
+  Process {
+    id: stateProc
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          var st = JSON.parse(text.trim())
+          if (st.enabled !== undefined) root.lightEnabled = !!st.enabled
+          if (st.mode) root.currentMode = st.mode
+          if (st.kelvin) root.currentKelvin = Number(st.kelvin)
+          if (st.intensity !== undefined) root.currentIntensity = Number(st.intensity)
+          if (st.thickness !== undefined) root.currentThickness = Number(st.thickness)
+          if (st.targetScreen) root.currentScreen = st.targetScreen
+          if (st.spotCount) root.currentSpotCount = Number(st.spotCount)
+          root.currentColor = st.color ? st.color : Model.kelvinToRgb(root.currentKelvin).hex
+        } catch (e) {}
+      }
+    }
+  }
+  Component.onCompleted: syncState()
+  onOpenedChanged: if (opened) syncState()
 
   Commons.Translations {
     id: strings
@@ -51,7 +79,7 @@ Panel {
     tooltipText: root.safeTooltip
     onPressed: function(b) {
       if (b === Qt.RightButton) {
-        if (root.service) root.service.toggle()
+        { root.lightEnabled = !root.lightEnabled; root.callIpc("toggle") }
       } else {
         root.toggle()
       }
@@ -132,7 +160,7 @@ Panel {
               id: masterToggle
               anchors.verticalCenter: parent.verticalCenter
               checked: root.lightEnabled
-              onToggled: if (root.service) root.service.toggle()
+              onToggled: { root.lightEnabled = !root.lightEnabled; root.callIpc("toggle") }
             }
           }
 
@@ -157,7 +185,7 @@ Panel {
                 { value: "spots", label: strings.t("mode.spots") }
               ]
               onChanged: function(v) {
-                if (root.service) root.service.setMode(v)
+                { root.currentMode = v; root.callIpc("setMode", v) }
               }
             }
           }
@@ -194,13 +222,13 @@ Panel {
               Button {
                 text: strings.t("spots.remove")
                 enabled: root.currentSpotCount > Model.MIN_SPOTS
-                onClicked: if (root.service) root.service.removeSpot()
+                onClicked: root.callIpc("removeSpot")
               }
 
               Button {
                 text: strings.t("spots.add")
                 enabled: root.currentSpotCount < Model.MAX_SPOTS
-                onClicked: if (root.service) root.service.addSpot()
+                onClicked: root.callIpc("addSpot")
               }
             }
 
@@ -241,14 +269,14 @@ Panel {
 
             ButtonGroup {
               id: presetGroup
-              value: root.service ? root.service.activePreset : ""
+              value: Model.presetForKelvin(root.currentKelvin)
               options: [
                 { value: "warm", label: strings.t("preset.warm") },
                 { value: "neutral", label: strings.t("preset.neutral") },
                 { value: "cool", label: strings.t("preset.cool") }
               ]
               onChanged: function(v) {
-                if (root.service) root.service.setPreset(v)
+                { if (Model.PRESETS[v] !== undefined) { root.currentKelvin = Model.PRESETS[v]; root.currentColor = Model.kelvinToRgb(root.currentKelvin).hex; root.callIpc("setPreset", v) } }
               }
             }
 
@@ -262,8 +290,8 @@ Panel {
               value: root.currentKelvin
               fillColor: root.currentColor
               knobColor: root.currentColor
-              onMoved: function(v) { if (root.service) root.service.setKelvin(v) }
-              onReleased: function(v) { if (root.service) root.service.setKelvin(v) }
+              onMoved: function(v) { { root.currentKelvin = Math.round(v); root.currentColor = Model.kelvinToRgb(root.currentKelvin).hex; root.callIpc("setKelvin", root.currentKelvin) } }
+              onReleased: function(v) { { root.currentKelvin = Math.round(v); root.currentColor = Model.kelvinToRgb(root.currentKelvin).hex; root.callIpc("setKelvin", root.currentKelvin) } }
             }
           }
 
@@ -298,8 +326,8 @@ Panel {
               maximum: Model.MAX_INTENSITY
               step: 0.05
               value: root.currentIntensity
-              onMoved: function(v) { if (root.service) root.service.setIntensity(v) }
-              onReleased: function(v) { if (root.service) root.service.setIntensity(v) }
+              onMoved: function(v) { { root.currentIntensity = v; root.callIpc("setIntensity", v) } }
+              onReleased: function(v) { { root.currentIntensity = v; root.callIpc("setIntensity", v) } }
             }
           }
 
@@ -336,8 +364,8 @@ Panel {
               step: 10
               integer: true
               value: root.currentThickness
-              onMoved: function(v) { if (root.service) root.service.setThickness(v) }
-              onReleased: function(v) { if (root.service) root.service.setThickness(v) }
+              onMoved: function(v) { { root.currentThickness = Math.round(v); root.callIpc("setThickness", root.currentThickness) } }
+              onReleased: function(v) { { root.currentThickness = Math.round(v); root.callIpc("setThickness", root.currentThickness) } }
             }
           }
 
@@ -368,7 +396,7 @@ Panel {
                 return list
               }
               onChanged: function(v) {
-                if (root.service) root.service.setTargetScreen(v)
+                { root.currentScreen = v; root.callIpc("setScreen", v) }
               }
             }
           }
